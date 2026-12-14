@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f1f1c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Commentary">
+  <title>Live Commentary · Arivali</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <a class="home" href="../" title="All Arivali apps">Arivali</a>
+    <span id="title" class="title">Live Commentary</span>
+    <span id="status" class="status">Ready</span>
+    <button id="sessionsBtn" class="icon" title="Saved sessions" aria-label="Saved sessions">🕘</button>
+    <button id="settingsBtn" class="icon" title="Settings" aria-label="Settings">⚙︎</button>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main class="split">
+    <section id="transcript" class="transcript" aria-label="Transcript">
+      <div id="segments"></div>
+      <p id="partial" class="partial"></p>
+      <p id="transcriptEmpty" class="empty">Your words appear here as you talk.</p>
+    </section>
+    <div class="divider">
+      <span>Commentary</span>
+      <span id="aiStatus" class="ai-status"></span>
+    </div>
+    <section id="feed" class="feed" aria-label="Commentary" aria-live="polite">
+      <p id="feedEmpty" class="empty">Fact-checks, links and context show up here while you talk. Newest on top.</p>
+    </section>
+  </main>
+
+  <div id="playback" class="playback hidden">
+    <audio id="player" controls preload="metadata"></audio>
+  </div>
+
+  <footer class="controls">
+    <div class="left">
+      <span id="timer" class="timer">0:00</span>
+      <span class="meter"><span id="level"></span></span>
+    </div>
+    <button id="recordBtn" class="record" aria-label="Start recording"><span></span></button>
+    <div class="right">
+      <button id="commentBtn" disabled>Comment now</button>
+      <button id="exportBtn" disabled>Export</button>
+    </div>
+  </footer>
+
+  <!-- Settings sheet -->
+  <aside id="settings" class="sheet" aria-label="Settings">
+    <div class="sheet-head">
+      <h2>Settings</h2>
+      <button class="close" data-close="settings">Done</button>
+    </div>
+
+    <section class="card">
+      <h3>API keys</h3>
+      <p class="hint">Shared by every Arivali app and saved only in this browser. Audio goes from your phone straight to ElevenLabs; the transcript goes straight to the model provider you pick.</p>
+      <label>ElevenLabs (transcription)
+        <input data-key="elevenlabs" type="password" autocomplete="off" placeholder="sk_…">
+      </label>
+      <label>Anthropic
+        <input data-key="anthropic" type="password" autocomplete="off" placeholder="sk-ant-…">
+      </label>
+      <label>OpenAI
+        <input data-key="openai" type="password" autocomplete="off" placeholder="sk-…">
+      </label>
+    </section>
+
+    <section class="card">
+      <h3>Commentary</h3>
+      <div class="row">
+        <label>Provider
+          <select id="provider" data-s="provider">
+            <option value="anthropic">Anthropic</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </label>
+        <label>Model
+          <select id="model" data-s="model"></select>
+        </label>
+      </div>
+      <label class="custom-model hidden">Custom model ID
+        <input id="customModel" data-s="customModel" type="text" placeholder="model-id">
+      </label>
+      <div class="row">
+        <label>Effort
+          <select data-s="effort">
+            <option value="low">low (fastest)</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+          </select>
+        </label>
+        <label>Searches per comment
+          <input data-s="maxSearches" type="number" min="0" max="10">
+        </label>
+      </div>
+      <div class="row">
+        <label>Comment every (seconds)
+          <input data-s="interval" type="number" min="5" max="600">
+        </label>
+        <label>…once this many new words
+          <input data-s="minWords" type="number" min="1" max="2000">
+        </label>
+      </div>
+      <label>Extra instructions for the commentator
+        <textarea data-s="instructions" rows="3" placeholder="e.g. I'm brainstorming a startup idea; push back hard and find competitors."></textarea>
+      </label>
+    </section>
+
+    <section class="card">
+      <h3>Transcription</h3>
+      <div class="row">
+        <label>ElevenLabs model
+          <select data-s="sttModel">
+            <option value="scribe_v2_realtime">Scribe v2 Realtime</option>
+            <option value="scribe_v3_live">Scribe v3 Live</option>
+          </select>
+        </label>
+        <label>Language
+          <input data-s="language" type="text" placeholder="auto (or en, ta, …)">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>On iPhone</h3>
+      <ul class="hint notes">
+        <li><b>Keep the screen on and this app in front.</b> iOS stops web apps from using the microphone when the screen locks or you switch apps. The app asks iOS to keep the screen awake while recording, but locking it yourself, a phone call, or leaving the app ends the recording. Everything captured up to then is kept.</li>
+        <li><b>Install it:</b> in Safari tap Share, then <i>Add to Home Screen</i>. It then opens full screen like an app.</li>
+        <li><b>Storage:</b> sessions and audio are saved on this device (IndexedDB). iOS can clear site data for apps you haven't opened in a few weeks, so export anything you want to keep.</li>
+        <li>Audio is about 0.5 MB per minute.</li>
+      </ul>
+    </section>
+  </aside>
+
+  <!-- Sessions sheet -->
+  <aside id="sessions" class="sheet" aria-label="Saved sessions">
+    <div class="sheet-head">
+      <h2>Sessions</h2>
+      <button class="close" data-close="sessions">Done</button>
+    </div>
+    <p id="storageInfo" class="hint"></p>
+    <ul id="sessionList" class="session-list"></ul>
+  </aside>
+
+  <script src="../shared/keys.js"></script>
+  <script src="../shared/llm.js"></script>
+  <script src="zip.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
