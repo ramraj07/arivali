@@ -50,6 +50,18 @@ function setStatus(text, cls = '') {
   el.className = `status ${cls}`;
 }
 
+function addUsage(total = { input: 0, cached: 0, output: 0 }, u = {}) {
+  return {
+    input: total.input + (u.input || 0),
+    cached: total.cached + (u.cached || 0),
+    output: total.output + (u.output || 0),
+  };
+}
+
+function fmtK(n) {
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
 function setAiStatus(text) {
   $('#aiStatus').textContent = text || '';
 }
@@ -199,6 +211,8 @@ function newSession(rec) {
     segments: [],   // { start, end, text } (ms from start of recording)
     comments: [],   // { id, at, provider, model, text, citations, sources, error }
     gaps: [],       // { at, ms } times the app was in the background
+    thread: [],     // the commentary conversation sent to the model (see nextUserTurn)
+    usage: { input: 0, cached: 0, output: 0 },
   };
 }
 
@@ -252,12 +266,14 @@ function commentCard(c) {
     <div class="c-sources"></div>`;
   $('.c-at', card).textContent = fmtTime(c.at);
   $('.c-at', card).onclick = () => seekPlayer(c.at);
-  $('.c-model', card).textContent = modelLabel(c.provider, c.model);
   fillCommentCard(card, c);
   return card;
 }
 
 function fillCommentCard(card, c) {
+  const u = c.usage;
+  const tok = u?.input ? ` · ${fmtK(u.input)} in${u.cached ? `, ${fmtK(u.cached)} cached` : ''}` : '';
+  $('.c-model', card).textContent = modelLabel(c.provider, c.model) + tok;
   const body = $('.c-body', card);
   if (c.error) {
     card.classList.add('error');
@@ -767,20 +783,38 @@ Rules:
 - Don't repeat points from your earlier notes.
 - Ignore filler, small talk and transcription glitches. If the new speech has nothing worth adding, reply with exactly: NOTHING`;
 
-function buildPrompt(fromIdx, toIdx, extra) {
+// The commentary runs as one growing conversation per session: each pass appends the new
+// speech as a user turn and the notes as the assistant turn. Earlier turns never change, so
+// every request re-reads them from the prompt cache instead of paying for them again.
+const THREAD_WORD_LIMIT = 40000;
+
+function threadWords(thread) {
+  return thread.reduce((n, m) => n + words(m.content), 0);
+}
+
+function nextUserTurn(fromIdx, toIdx, extra) {
   const segs = session.segments;
-  let earlier = segs.slice(0, fromIdx).map((s) => s.text).join(' ');
+  const fresh = [segs.slice(fromIdx, toIdx).map((x) => x.text).join(' '), extra].filter(Boolean).join(' ');
+  const turn = `<new_speech>\n${fresh}\n</new_speech>`;
+  if (session.thread.length) return turn;
+
+  // First turn of a (possibly restarted) conversation: bring along earlier context.
+  let earlier = segs.slice(0, fromIdx).filter((x) => !x.gap).map((x) => x.text).join(' ');
   const ew = earlier.split(/\s+/);
   if (ew.length > 3000) earlier = '…' + ew.slice(-3000).join(' ');
-  const fresh = [segs.slice(fromIdx, toIdx).map((s) => s.text).join(' '), extra].filter(Boolean).join(' ');
   const notes = session.comments.filter((c) => !c.error).slice(-12)
     .map((c) => '- ' + c.text.replace(/\s+/g, ' ').slice(0, 220)).join('\n');
   return [
     earlier ? `<earlier_transcript>\n${earlier}\n</earlier_transcript>` : '',
     notes ? `<your_earlier_notes>\n${notes}\n</your_earlier_notes>` : '',
-    `<new_speech>\n${fresh}\n</new_speech>`,
-    'Write your notes on the new speech.',
+    turn,
   ].filter(Boolean).join('\n\n');
+}
+
+// Stable for the whole session (date fixed at the start) so the cached prefix holds.
+function systemPrompt(s) {
+  const extra = settings.instructions.trim();
+  return `${SYSTEM_PROMPT}\n\nToday is ${new Date(s.createdAt).toDateString()}.${extra ? `\n\nThe user's own instructions:\n${extra}` : ''}`;
 }
 
 function maybeComment() {
@@ -832,15 +866,19 @@ async function runCommentary({ manual = false, final = false } = {}) {
   setAiStatus(final ? 'Final pass…' : 'Thinking…');
 
   try {
-    const sys = `${SYSTEM_PROMPT}\n\nToday is ${new Date().toDateString()}.${settings.instructions.trim() ? `\n\nThe user's own instructions:\n${settings.instructions.trim()}` : ''}`;
+    s.thread ||= [];
+    // Keep the conversation bounded on very long sessions by starting a fresh one.
+    if (threadWords(s.thread) > THREAD_WORD_LIMIT) s.thread = [];
+    const userTurn = { role: 'user', content: nextUserTurn(covered, upTo, partial) };
     const out = await ArivaliLLM.askWithSearch({
       provider,
       model,
       key,
       effort: settings.effort,
       maxSearches: settings.maxSearches,
-      system: sys,
-      prompt: buildPrompt(covered, upTo, partial),
+      system: systemPrompt(s),
+      messages: [...s.thread, userTurn],
+      cacheKey: `arivali-commentary-${s.id}`,
       onStatus: (t) => { step.textContent = t; setAiStatus(t); },
       onText: (t) => {
         step.classList.add('hidden');
@@ -851,14 +889,16 @@ async function runCommentary({ manual = false, final = false } = {}) {
     if (r) r.covered = upTo;
     s.commentedUpTo = upTo;
     const text = out.text.trim();
+    s.thread.push(userTurn, { role: 'assistant', content: text || 'NOTHING' });
+    s.usage = addUsage(s.usage, out.usage);
+    scheduleSave();
     if (!text || /^NOTHING\.?$/i.test(text)) {
       card.remove();
       if (!s.comments.length) $('#feedEmpty').classList.remove('hidden');
       setAiStatus('Nothing to add on that part');
     } else {
-      Object.assign(c, { text, model: out.model || model, citations: out.citations, sources: out.sources });
+      Object.assign(c, { text, model: out.model || model, citations: out.citations, sources: out.sources, usage: out.usage });
       s.comments.push(c);
-      $('.c-model', card).textContent = modelLabel(provider, c.model);
       fillCommentCard(card, c);
       setAiStatus('');
       scheduleSave();
@@ -929,7 +969,8 @@ async function renderSessionList() {
     li.innerHTML = `<div class="s-main"><b></b><span class="hint"></span></div>
       <div class="s-actions"><button data-a="rename" title="Rename">✎</button><button data-a="delete" title="Delete">🗑</button></div>`;
     $('b', li).textContent = s.title;
-    $('.hint', li).textContent = `${fmtTime(s.durationMs)} · ${s.segments.length} lines · ${s.comments.length} notes · ${fmtBytes(s.audioBytes)}`;
+    const cachePct = s.usage?.input ? ` · ${Math.round((100 * s.usage.cached) / s.usage.input)}% of prompt cached` : '';
+    $('.hint', li).textContent = `${fmtTime(s.durationMs)} · ${s.segments.length} lines · ${s.comments.length} notes · ${fmtBytes(s.audioBytes)}${cachePct}`;
     $('.s-main', li).onclick = () => openSession(s.id);
     $('[data-a=rename]', li).onclick = async () => {
       const t = prompt('Session name', s.title);

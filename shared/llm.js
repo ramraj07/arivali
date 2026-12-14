@@ -63,15 +63,34 @@ const ArivaliLLM = (() => {
     return err;
   }
 
+  // Normalizes to { input (all prompt tokens), cached, output }. Anthropic's input_tokens
+  // excludes cache reads and writes, so add them back for the total.
+  function setAnthropicUsage(usage, u) {
+    if (!u) return;
+    if (u.input_tokens != null) {
+      const read = u.cache_read_input_tokens || 0;
+      usage.input = u.input_tokens + read + (u.cache_creation_input_tokens || 0);
+      usage.cached = read;
+    }
+    if (u.output_tokens != null) usage.output = u.output_tokens;
+  }
+
+  // Accept either a single prompt or a whole conversation.
+  function toMessages(opts) {
+    return opts.messages ? opts.messages.map((m) => ({ ...m })) : [{ role: 'user', content: opts.prompt }];
+  }
+
   function addSource(list, url, title) {
     if (!url || !/^https?:/i.test(url) || list.some((s) => s.url === url)) return;
     list.push({ url, title: title || '' });
   }
 
   // ---------- Claude ----------
+  // Conversations only grow at the end, so automatic caching (top-level cache_control)
+  // re-reads everything up to the previous turn from cache on the next request.
 
   async function askClaude(opts) {
-    const { model, effort, system, prompt, key, signal, maxSearches = 3, onText, onStatus } = opts;
+    const { model, effort, system, key, signal, maxSearches = 3, onText, onStatus } = opts;
     const headers = {
       'content-type': 'application/json',
       'x-api-key': key,
@@ -84,6 +103,7 @@ const ArivaliLLM = (() => {
       stream: true,
       system,
       output_config: { effort },
+      cache_control: { type: 'ephemeral' },
     };
     if (maxSearches > 0) base.tools = [{ type: 'web_search_20260318', name: 'web_search', max_uses: maxSearches }];
     // Thinking is left at its default (adaptive) on every listed model.
@@ -92,8 +112,8 @@ const ArivaliLLM = (() => {
       base.fallbacks = 'default';
     }
 
-    const messages = [{ role: 'user', content: prompt }];
-    const out = { text: '', citations: [], sources: [], model, stopReason: null };
+    const messages = toMessages(opts);
+    const out = { text: '', citations: [], sources: [], model, stopReason: null, usage: {} };
 
     // A long search turn can pause (stop_reason "pause_turn"); send it back to continue.
     for (let round = 0; round < 4; round++) {
@@ -107,6 +127,7 @@ const ArivaliLLM = (() => {
         switch (data.type) {
           case 'message_start':
             if (data.message?.model) out.model = data.message.model;
+            if (round === 0) setAnthropicUsage(out.usage, data.message?.usage);
             break;
           case 'content_block_start': {
             const b = structuredClone(data.content_block);
@@ -154,6 +175,7 @@ const ArivaliLLM = (() => {
           }
           case 'message_delta':
             if (data.delta?.stop_reason) out.stopReason = data.delta.stop_reason;
+            if (round === 0) setAnthropicUsage(out.usage, data.usage);
             break;
           case 'error':
             throw new Error(data.error?.message || 'Stream error');
@@ -171,15 +193,18 @@ const ArivaliLLM = (() => {
   // ---------- GPT (Responses API) ----------
 
   async function askOpenAI(opts) {
-    const { model, effort, system, prompt, key, signal, maxSearches = 3, onText, onStatus } = opts;
+    const { model, effort, system, key, signal, maxSearches = 3, cacheKey, onText, onStatus } = opts;
+    // OpenAI caches matching prefixes automatically; a stable prompt_cache_key per
+    // conversation keeps its requests on the same cache.
     const body = {
       model,
       stream: true,
       store: false,
       instructions: system,
-      input: [{ role: 'user', content: prompt }],
+      input: toMessages(opts),
       max_output_tokens: 16000,
     };
+    if (cacheKey) body.prompt_cache_key = cacheKey;
     if (maxSearches > 0) {
       body.tools = [{ type: 'web_search' }];
       body.max_tool_calls = maxSearches;
@@ -195,7 +220,7 @@ const ArivaliLLM = (() => {
     });
     if (!res.ok) throw await httpError(res);
 
-    const out = { text: '', citations: [], sources: [], model, stopReason: null };
+    const out = { text: '', citations: [], sources: [], model, stopReason: null, usage: {} };
     for await (const { data } of readSSE(res)) {
       switch (data.type) {
         case 'response.created':
@@ -224,6 +249,11 @@ const ArivaliLLM = (() => {
         case 'response.incomplete': {
           const r = data.response || {};
           out.stopReason = r.status;
+          out.usage = {
+            input: r.usage?.input_tokens,
+            cached: r.usage?.input_tokens_details?.cached_tokens || 0,
+            output: r.usage?.output_tokens,
+          };
           for (const item of r.output || []) {
             if (item.type !== 'message') continue;
             for (const c of item.content || []) {

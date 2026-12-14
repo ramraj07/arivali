@@ -18,11 +18,21 @@ Run locally with any static server, e.g. `python3 -m http.server`, then open `ht
 
 All apps read and write one localStorage entry, `arivali.keys` (`shared/keys.js`). Enter keys on the home page or in any app's settings and every app sees them. Everything is per-browser: on an iPhone, the home-screen app and Safari keep separate storage, so enter the keys inside the installed app.
 
+## Prompt caching
+
+Every model call in the suite is shaped so repeated context is read from cache:
+
+- **Claude**: requests use automatic caching (top-level `cache_control`), which caches everything up to the latest message. Conversations only ever grow at the end, so each request re-reads the earlier turns from cache.
+- **GPT**: OpenAI caches matching prefixes automatically; each conversation also sends a stable `prompt_cache_key` so its requests land on the same cache.
+- **Dialogue**: each side's history is append-only; the cache key is per run and side. Each reply shows how many input tokens were cached.
+- **Live Commentary**: each session is one growing conversation. Every pass appends the new speech as a user turn and the notes as the assistant turn, and the system prompt is fixed for the session (its date is the session's start date). Cards show input and cached tokens, and the sessions list shows the share of prompt tokens served from cache. Past about 40,000 words the conversation restarts with a trimmed recap.
+- Caches expire after about 5 minutes without a hit, and are per model, so switching model or effort mid-session starts a new cache. Very short prompts (under the model's minimum cacheable length) aren't cached.
+
 ## Live Commentary
 
 1. Open `/commentary/`, tap ⚙︎ and add an **ElevenLabs** key plus an **Anthropic** or **OpenAI** key. Pick the commentary provider and model.
 2. Tap the red button and talk. The top panel shows the live transcript (scrollable; tap a timestamp to play from there once stopped). The bottom panel shows commentary, newest on top.
-3. Commentary runs every *N* seconds once enough new words have come in (both adjustable), and **Comment now** forces a pass. Each pass sends the new speech plus earlier context and earlier notes to the model, with the provider's web search tool on, so links come from real search results. Cited sources show as chips; other search results are folded underneath.
+3. Commentary runs every *N* seconds once enough new words have come in (both adjustable), and **Comment now** forces a pass. Each pass sends the new speech to the model as the next turn of one ongoing conversation (see Prompt caching), with the provider's web search tool on, so links come from real search results. Cited sources show as chips; other search results are folded underneath.
 4. Tap stop. The session is saved on the device. **Export** builds a `.zip` with the audio, `session.md` (transcript with notes inline), `transcript.md`, `commentary.md` and `session.json`. On a phone it opens the share sheet so you can save it to Files.
 
 How it works:
