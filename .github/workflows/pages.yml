@@ -26,7 +26,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp index.html styles.css app.js _site/
+          cp -r index.html suite.css shared dialogue commentary _site/
 
       - uses: actions/configure-pages@v5
 

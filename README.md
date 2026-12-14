@@ -1,15 +1,48 @@
 # Arivali
 
-A single-page site where two LLMs talk to each other. No build step: open `index.html` in a browser, or serve the folder with any static server (`python3 -m http.server`).
+A small suite of backend-less web apps. Each app is plain HTML, CSS and JavaScript with no build step. API keys are entered once, stored only in this browser's local storage, and sent straight from the browser to each provider.
+
+| App | Path | What it does |
+|---|---|---|
+| Home | `/` | Links to the apps and holds the shared API keys (Anthropic, OpenAI, ElevenLabs). |
+| Live Commentary | `/commentary/` | Talk continuously; it records the audio, transcribes live, and runs an AI commentary feed (fact-checks, links, context) as you talk. Mobile-first and installable on iPhone. |
+| Dialogue | `/dialogue/` | Two LLMs talk to each other. |
+
+Run locally with any static server, e.g. `python3 -m http.server`, then open `http://localhost:8000/`. The microphone needs `https` or `localhost`.
 
 ## Hosting
 
 `.github/workflows/pages.yml` publishes the site to GitHub Pages on every push to `main` (or on demand from the Actions tab). One-time setup: in **Settings → Pages**, set **Source** to **GitHub Actions**. The site is then served at `https://<owner>.github.io/<repo>/`.
 
-## Use
+## Shared API keys
+
+All apps read and write one localStorage entry, `arivali.keys` (`shared/keys.js`). Enter keys on the home page or in any app's settings and every app sees them. Everything is per-browser: on an iPhone, the home-screen app and Safari keep separate storage, so enter the keys inside the installed app.
+
+## Live Commentary
+
+1. Open `/commentary/`, tap ⚙︎ and add an **ElevenLabs** key plus an **Anthropic** or **OpenAI** key. Pick the commentary provider and model.
+2. Tap the red button and talk. The top panel shows the live transcript (scrollable; tap a timestamp to play from there once stopped). The bottom panel shows commentary, newest on top.
+3. Commentary runs every *N* seconds once enough new words have come in (both adjustable), and **Comment now** forces a pass. Each pass sends the new speech plus earlier context and earlier notes to the model, with the provider's web search tool on, so links come from real search results. Cited sources show as chips; other search results are folded underneath.
+4. Tap stop. The session is saved on the device. **Export** builds a `.zip` with the audio, `session.md` (transcript with notes inline), `transcript.md`, `commentary.md` and `session.json`. On a phone it opens the share sheet so you can save it to Files.
+
+How it works:
+
+- **Recording**: `MediaRecorder` (AAC/`audio/mp4` on Safari, Opus/WebM elsewhere) writes 4-second pieces into IndexedDB as you talk, so a crash or interruption keeps everything up to that point. Sessions (transcript, commentary) are stored in IndexedDB too; localStorage is too small for audio.
+- **Transcription**: an AudioWorklet taps the mic, the page downsamples to 16 kHz PCM and streams it to ElevenLabs' realtime speech-to-text WebSocket (`scribe_v2_realtime` by default, `scribe_v3_live` selectable) with VAD commits. Browsers can't send auth headers on a WebSocket, so the app first mints a single-use token (`POST /v1/single-use-token/realtime_scribe`) with your key; the key itself is never put in a URL. If the socket drops it reconnects with a fresh token and buffers up to ~30 s of audio meanwhile.
+- **Commentary**: `shared/llm.js` streams from the Claude Messages API (`web_search_20260318` tool, server-side refusal fallback on, adaptive thinking, effort default `low` for speed) or the OpenAI Responses API (`web_search` tool with sources included).
+- **Install**: `manifest.webmanifest` plus a service worker that caches the app shell, so Safari's *Add to Home Screen* gives a full-screen app that opens offline (recording and commentary still need a connection).
+
+### iPhone limits
+
+- iOS suspends a web app's microphone when the screen locks, when you switch apps, or during a call. The app asks for a screen wake lock while recording so the screen stays on, marks any background gap in the transcript, and stops cleanly (keeping what was captured) if iOS ends the microphone track. There is no way for a web app to keep recording with the screen locked.
+- iOS may clear site data for web apps that aren't opened for a few weeks; export anything worth keeping.
+- The installed app may ask for microphone permission again on each launch.
+- Audio is about 0.5 MB per minute at 64 kbps.
+
+## Dialogue
 
 1. Open settings (☰). For **Side A** and **Side B**, pick a provider (Anthropic or OpenAI), a model, a system prompt and the thinking options.
-2. Paste your API keys and a **starter prompt**, and choose which side receives it.
+2. Paste your API keys (or set them on the home page) and a **starter prompt**, and choose which side receives it.
 3. Press **Start**. Each reply becomes the other side's next user message, up to **Max replies**.
 
 - **Pause** stops the in-flight request (the partial reply is discarded). **Resume** continues from the last complete reply and picks up any setting changes.
@@ -17,19 +50,15 @@ A single-page site where two LLMs talk to each other. No build step: open `index
 - Every run is saved in local storage (🕘 lists them; click one to reopen or continue it).
 - **Download .md** exports the transcript, including thinking.
 
-## Models and thinking
-
 | Provider | Models | Controls |
 |---|---|---|
 | Anthropic | Claude Opus 5.5, Sonnet 5.5, Fable 5.1, Haiku 5.5, custom ID | Thinking (summary shown / hidden / off), effort `low`–`max`, optional server-side refusal fallback |
 | OpenAI (Responses API) | GPT-6 Astra, GPT-6.1 Sol, GPT-6 Sol, GPT-6 Luna, custom ID | Reasoning effort, reasoning summary, verbosity |
 
-Opus 5.5 and Fable can't turn thinking off; "Off" hides it, so lower effort to reduce it.
-
 ## Files
 
-- `index.html`: markup and the per-side settings template
-- `styles.css`: layout and light/dark theme
-- `app.js`: settings, streaming clients for both APIs, the turn loop, storage and export
-
-API keys are sent directly from the browser to `api.anthropic.com` and `api.openai.com`. They are stored only in this browser's local storage, and only when "Remember API keys" is checked.
+- `index.html`, `suite.css`: home page and shared key settings
+- `shared/keys.js`: the shared key store
+- `shared/llm.js`: streaming Claude and GPT clients with web search
+- `commentary/`: Live Commentary (`app.js`, `app.css`, `pcm-worklet.js`, `zip.js`, `sw.js`, `manifest.webmanifest`, `icons/`)
+- `dialogue/`: the two-model dialogue app

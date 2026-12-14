@@ -167,8 +167,16 @@ function readKeys() {
 
 function saveSettings() {
   lsSet(LS_SETTINGS, readSettings());
-  if ($('#rememberKeys').checked) lsSet(LS_KEYS, readKeys());
-  else lsDel(LS_KEYS);
+  // Keys are shared by every app in the suite (the ElevenLabs key lives here too), so merge.
+  const stored = lsGet(LS_KEYS, {});
+  if ($('#rememberKeys').checked) {
+    lsSet(LS_KEYS, { ...stored, ...readKeys() });
+  } else {
+    delete stored.anthropic;
+    delete stored.openai;
+    if (Object.keys(stored).length) lsSet(LS_KEYS, stored);
+    else lsDel(LS_KEYS);
+  }
 }
 
 function loadSettings() {
