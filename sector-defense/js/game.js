@@ -105,7 +105,8 @@ export class Game {
     return { ok: true };
   }
 
-  sellValue(t) { return Math.floor(t.spent * SELL_RATE); }
+  // Full refund until the first wave starts, so the opening maze can be reworked freely.
+  sellValue(t) { return this.started ? Math.floor(t.spent * SELL_RATE) : t.spent; }
 
   sell(t) {
     this.credits += this.sellValue(t);
