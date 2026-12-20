@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070a17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sector Defense">
+  <title>Space Sector Defense</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <span class="stat lives" title="Station integrity"><b>♥</b> <span id="lives">20</span></span>
+      <span class="stat credits" title="Credits"><b>◈</b> <span id="credits">0</span></span>
+      <span class="stat wave" title="Wave"><span id="wave">0/50</span></span>
+      <span class="spacer"></span>
+      <button id="nextBtn" class="primary" title="Call next wave (N)">Start</button>
+      <button id="speedBtn" title="Game speed (F)">1×</button>
+      <button id="pauseBtn" title="Pause (P)" aria-label="Pause">❚❚</button>
+    </header>
+    <div id="preview" aria-label="Upcoming waves"></div>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="toast" role="status"></div>
+    </div>
+    <aside id="side">
+      <div id="panel"></div>
+      <nav id="toolbar"></nav>
+    </aside>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="sheet">
+      <h1>Space Sector Defense</h1>
+      <p class="tag">Hold the orbital grid. Build platforms to shoot the invaders and to wall them into a long, winding route.</p>
+      <div id="modes"></div>
+      <details class="how">
+        <summary>How to play</summary>
+        <ul>
+          <li>Pick a platform at the bottom, then tap a square. <b>Tap the same square again to build</b> (with a mouse, one click builds).</li>
+          <li>Ground enemies take the shortest route to the station. Platforms are walls: shape a long maze. You can't seal every route.</li>
+          <li>Aerial enemies fly straight over the maze. Cover the middle with anti-air.</li>
+          <li>Tap a platform to upgrade or sell it. Upgrading takes it offline for a few seconds.</li>
+          <li>Waves come every 25 seconds. Call one early for bonus credits.</li>
+          <li>Keys: 1–6 platforms, U upgrade, S sell, T targeting, N next wave, F speed, P pause, Esc cancel.</li>
+        </ul>
+      </details>
+      <p class="foot"><a href="../">← Arivali</a></p>
+    </div>
+  </div>
+
+  <div id="pauseMenu" class="overlay hidden">
+    <div class="sheet small">
+      <h2>Paused</h2>
+      <button id="resumeBtn" class="primary wide">Resume</button>
+      <button id="restartBtn" class="wide">Restart</button>
+      <button id="quitBtn" class="wide">Quit to menu</button>
+    </div>
+  </div>
+
+  <div id="endScreen" class="overlay hidden">
+    <div class="sheet small">
+      <h2 id="endTitle"></h2>
+      <p id="endText"></p>
+      <button id="againBtn" class="primary wide">Play again</button>
+      <button id="menuBtn" class="wide">Menu</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
