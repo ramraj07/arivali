@@ -79,7 +79,8 @@ How it works:
 A tower defense game in plain JavaScript and canvas (no build step, no WebAssembly needed: the pathing grid is a few hundred cells). Open `/sector-defense/` on a phone and add it to the home screen to play full screen.
 
 - Enemies leave rifts on the left (and the top on Standard and up) and walk the shortest route to the station. Platforms are walls; a placement that would seal every route, or trap an enemy, is refused. Aerial enemies fly straight over.
-- Six platforms with five levels each (upgrades take the platform offline for a while; sell returns 75%). Seven enemy types, a boss every tenth wave that inherits the trait of the wave before it, and a preview bar of upcoming waves.
+- Six platforms with five levels each (upgrades take the platform offline for a while; sell returns 75%, or 100% before the first wave). Seven enemy types, a boss every tenth wave that inherits the trait of the wave before it, and a preview bar of upcoming waves.
+- Difficulty: Easy (one entry, 30 integrity, 30 s waves), Standard (two entries; flyers escort ground waves from wave 16), Hard (15 integrity, 20 s waves, faster health growth, escorts from wave 11, twin bosses). `node`-runnable balance: `js/game.js` has no DOM, so a scripted player can run whole games headless.
 - Modes: Easy, Standard, Hard; challenges (Emitters only, Fixed budget, Century, Blitz); variants (Asteroid field, Swarm). Best results are kept in localStorage.
 - Touch: pick a platform, tap a square to preview, tap again to build. Mouse: click builds. Keys: 1-6, U, S, T, N, F, P, Esc.
 - Code: `js/data.js` (all numbers: platforms, enemies, modes, wave formula), `js/grid.js` (8-way Dijkstra pathing), `js/game.js` (simulation, no DOM), `js/render.js` (canvas), `js/main.js` (UI and input). `window.SSD` exposes the running game for testing.

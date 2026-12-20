@@ -13,8 +13,8 @@ export const TOWERS = {
     blurb: 'Cheapest platform and the main maze wall. Hits ground and air.',
     finalBlurb: 'Long-range rail shot that hits instantly.',
     levels: [
-      L(5, 10, 2.6, 1), L(10, 22, 2.7, 1), L(20, 48, 2.8, 1),
-      L(40, 100, 3.0, 1), L(100, 420, 4.6, 0.8, { rail: true }),
+      L(5, 8, 2.6, 1), L(10, 18, 2.7, 1), L(25, 36, 2.8, 1),
+      L(55, 72, 3.0, 1), L(150, 260, 4.2, 0.8, { rail: true }),
     ],
   },
   rapid: {
@@ -23,8 +23,8 @@ export const TOWERS = {
     blurb: 'Low damage per shot, very fast fire. Hits ground and air.',
     finalBlurb: 'Very high sustained output.',
     levels: [
-      L(15, 4, 3.0, 4), L(25, 9, 3.0, 4.2), L(50, 19, 3.2, 4.5),
-      L(100, 40, 3.4, 5), L(200, 100, 3.8, 6.5),
+      L(15, 4, 3.0, 4), L(25, 8, 3.0, 4.2), L(50, 16, 3.2, 4.5),
+      L(100, 30, 3.4, 5), L(200, 62, 3.8, 6.5),
     ],
   },
   launcher: {
@@ -94,19 +94,24 @@ export const CREEPS = {
 
 const CYCLE = ['standard', 'cluster', 'swift', 'dividing', 'resistant', 'aerial'];
 
+// Difficulty knobs (all optional): lives, credits, hpMul, growth (health per wave),
+// countMul, countGrow (extra enemies per wave), rewardMul, waveTimer, escortFrom
+// (from this wave on, ground waves bring a few flyers along).
 export const MODES = [
-  { id: 'easy', group: 'Classic', name: 'Easy', desc: 'One entry on the left. More credits, fewer and weaker enemies.',
-    entries: ['left'], credits: 80, hpMul: 0.75, countMul: 0.75, waves: 50 },
-  { id: 'standard', group: 'Classic', name: 'Standard', desc: 'Enemies enter from the left and the top.',
-    entries: ['left', 'top'], credits: 50, waves: 50 },
-  { id: 'hard', group: 'Classic', name: 'Hard', desc: 'Two entries and much tougher enemies.',
-    entries: ['left', 'top'], credits: 60, hpMul: 1.5, waves: 50 },
+  { id: 'easy', group: 'Classic', name: 'Easy', desc: 'One entry on the left, 30 integrity, more time between waves.',
+    entries: ['left'], lives: 30, credits: 80, hpMul: 0.8, growth: 1.085, countMul: 0.8, rewardMul: 1.15,
+    waveTimer: 30, waves: 50 },
+  { id: 'standard', group: 'Classic', name: 'Standard', desc: 'Left and top entries. Flyers start escorting ground waves from wave 16.',
+    entries: ['left', 'top'], credits: 50, growth: 1.105, countGrow: 0.01, escortFrom: 16, waves: 50 },
+  { id: 'hard', group: 'Classic', name: 'Hard', desc: 'Tougher, faster-growing waves, 15 integrity, 20 seconds between waves and escorts from wave 11.',
+    entries: ['left', 'top'], lives: 15, credits: 60, hpMul: 1.15, growth: 1.115, countGrow: 0.015, rewardMul: 0.95,
+    waveTimer: 20, escortFrom: 11, twinBoss: true, waves: 50 },
   { id: 'emitters', group: 'Challenge', name: 'Emitters only', desc: 'Only Basic Emitters and Cryo Arrays are available.',
     entries: ['left', 'top'], credits: 60, towers: ['emitter', 'cryo'], waves: 40 },
   { id: 'budget', group: 'Challenge', name: 'Fixed budget', desc: '600 credits for the whole game. Kills pay nothing.',
     entries: ['left'], credits: 600, rewardMul: 0, noEarlyBonus: true, waves: 40 },
   { id: 'century', group: 'Challenge', name: 'Century', desc: 'One hundred waves. How far can you go?',
-    entries: ['left', 'top'], credits: 50, waves: 100 },
+    entries: ['left', 'top'], credits: 50, growth: 1.105, countGrow: 0.01, escortFrom: 16, waves: 100 },
   { id: 'blitz', group: 'Challenge', name: 'Blitz', desc: 'Waves every 10 seconds. Clear 40 against the clock.',
     entries: ['left'], credits: 70, waveTimer: 10, waves: 40, timed: true },
   { id: 'asteroids', group: 'Variant', name: 'Asteroid field', desc: 'Fixed asteroids litter the sector. Build around them.',
@@ -115,9 +120,9 @@ export const MODES = [
     entries: ['left', 'top'], credits: 60, cycle: ['cluster', 'dividing', 'swift'], waves: 50 },
 ];
 
-export function baseHp(w) {
+export function baseHp(w, growth = 1.1) {
   let h = 20;
-  for (let i = 1; i < w; i++) h *= i < 50 ? 1.1 : 1.045;
+  for (let i = 1; i < w; i++) h *= i < 50 ? growth : 1.045;
   return h * (1 + 0.02 * (w - 1));
 }
 
@@ -133,26 +138,37 @@ export function waveSpec(mode, w) {
   const countMul = mode.countMul || 1;
   const spec = {
     wave: w, type, trait, boss: isBoss,
-    hp: baseHp(w) * t.hp * hpMul,
+    hp: baseHp(w, mode.growth) * t.hp * hpMul,
     speed: t.speed,
-    count: Math.max(1, Math.round(t.count * countMul)),
+    count: Math.max(1, Math.round(t.count * countMul * (1 + (mode.countGrow || 0) * (w - 1)))),
     interval: t.interval,
     reward: t.reward * (1 + 0.15 * (w - 1)) * (mode.rewardMul ?? 1),
     air: !!t.air, resistant: !!t.resistant, splits: t.splits || 0, gens: t.gens || 0,
   };
   if (isBoss) {
-    spec.count = mode.hpMul && mode.hpMul > 1 ? 2 : 1;
+    spec.count = mode.twinBoss && w >= 20 ? 2 : 1;
     if (trait === 'swift') spec.speed *= 1.7;
     if (trait === 'resistant') spec.resistant = true;
     if (trait === 'aerial') spec.air = true;
     if (trait === 'dividing') { spec.splits = 2; spec.gens = 1; }
     if (trait === 'cluster') { spec.count += 2; spec.hp *= 0.55; spec.interval = 0.8; }
   }
+  // Escort flyers ride along with later ground waves, so anti-air can't be skipped.
+  if (mode.escortFrom && w >= mode.escortFrom && !spec.air && type !== 'aerial') {
+    const a = CREEPS.aerial;
+    spec.escort = {
+      wave: w, type: 'aerial', trait: 'aerial', boss: false, escortOf: type,
+      hp: baseHp(w, mode.growth) * a.hp * 0.7 * hpMul, speed: a.speed,
+      count: 2 + Math.floor((w - mode.escortFrom) / 8), interval: 1.6,
+      reward: a.reward * (1 + 0.15 * (w - 1)) * (mode.rewardMul ?? 1),
+      air: true, resistant: false, splits: 0, gens: 0,
+    };
+  }
   return spec;
 }
 
 export function traitLabel(spec) {
-  if (!spec.boss) return CREEPS[spec.type].name;
+  if (!spec.boss) return CREEPS[spec.type].name + (spec.escort ? ' + air' : '');
   const tr = { swift: 'Swift', resistant: 'Resistant', aerial: 'Aerial', dividing: 'Dividing', cluster: 'Cluster' }[spec.trait];
-  return tr ? `${tr} boss` : 'Boss';
+  return (tr ? `${tr} boss` : 'Boss') + (spec.escort ? ' + air' : '');
 }

@@ -165,7 +165,7 @@ function renderPanel() {
   const t = ui.selected;
   const credits = Math.floor(game.credits);
   let sig;
-  if (t) sig = `t${t.id}:${t.level}:${!!t.upgrading}:${t.targeting}:${credits >= (game.upgradeCost(t) ?? Infinity)}`;
+  if (t) sig = `t${t.id}:${game.started}:${t.level}:${!!t.upgrading}:${t.targeting}:${credits >= (game.upgradeCost(t) ?? Infinity)}`;
   else if (ui.buildType) sig = `b${ui.buildType}:${ui.ghost?.pending ? 1 : 0}`;
   else sig = 'none';
   if (sig === panelSig) return;

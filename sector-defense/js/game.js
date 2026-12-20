@@ -9,7 +9,7 @@ export class Game {
     this.mode = mode;
     this.rng = rng;
     this.grid = new Grid(cols, rows, mode.entries);
-    this.lives = 20;
+    this.lives = mode.lives || 20;
     this.credits = mode.credits;
     this.wave = 0;
     this.maxWaves = mode.waves;
@@ -105,7 +105,8 @@ export class Game {
     return { ok: true };
   }
 
-  sellValue(t) { return Math.floor(t.spent * SELL_RATE); }
+  // Full refund until the first wave starts, so the opening maze can be reworked freely.
+  sellValue(t) { return this.started ? Math.floor(t.spent * SELL_RATE) : t.spent; }
 
   sell(t) {
     this.credits += this.sellValue(t);
@@ -138,6 +139,7 @@ export class Game {
     this.wave++;
     const spec = waveSpec(this.mode, this.wave);
     this.spawners.push({ spec, left: spec.count, t: 0, n: 0 });
+    if (spec.escort) this.spawners.push({ spec: spec.escort, left: spec.escort.count, t: 2, n: 1 });
     this.timer = this.wave < this.maxWaves ? this.waveTimer : 0;
     this.emit('wave', spec);
   }
