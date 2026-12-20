@@ -5,6 +5,8 @@ import { TOWERS, TOWER_ORDER, CREEPS, MODES, UPGRADE_TIME, waveSpec, traitLabel 
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'arivali.ssd.best';
+const SAVE_KEY = 'arivali.ssd.save';
+const SAVE_EVERY = 2000; // ms of real time between autosaves
 const STEP = 1 / 60;
 
 const canvas = $('cv');
@@ -40,6 +42,15 @@ function buildMenu() {
   const best = loadBest();
   const root = $('modes');
   root.innerHTML = '';
+  const s = loadSave();
+  if (s) {
+    const m = MODES.find((x) => x.id === s.mode);
+    const b = document.createElement('button');
+    b.className = 'mode resume primary';
+    b.innerHTML = `<b>Resume ${m.name}</b><span>Wave ${s.wave} of ${m.waves} · ${s.lives} integrity · ${Math.floor(s.credits)} credits</span>`;
+    b.addEventListener('click', () => resumeSaved(s));
+    root.append(b);
+  }
   const groups = [...new Set(MODES.map((m) => m.group))];
   for (const grp of groups) {
     const h = document.createElement('h3');
@@ -75,28 +86,63 @@ function gridSize() {
   return [14, Math.max(18, Math.min(24, Math.round(14 / aspect)))];
 }
 
-function startGame(m) {
+// ---------- save / resume ----------
+
+function loadSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (s && s.v === 1 && MODES.some((m) => m.id === s.mode)) return s;
+  } catch { /* corrupt save: ignore */ }
+  return null;
+}
+let lastSave = 0;
+function saveGame() {
+  lastSave = performance.now();
+  if (!game || game.state !== 'playing') return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...game.serialize(), speed }));
+  } catch { /* storage full or blocked: keep playing */ }
+}
+function clearSave() { localStorage.removeItem(SAVE_KEY); }
+
+function resumeSaved(s) {
+  startGame(MODES.find((m) => m.id === s.mode), s);
+}
+
+function startGame(m, saved = null) {
   mode = m;
   $('menu').classList.add('hidden');
   $('endScreen').classList.add('hidden');
   $('pauseMenu').classList.add('hidden');
-  const [cols, rows] = gridSize();
-  game = new Game(m, cols, rows);
+  if (saved) {
+    game = Game.restore(m, saved);
+  } else {
+    const [cols, rows] = gridSize();
+    game = new Game(m, cols, rows);
+  }
   game.on('end', onEnd);
   game.on('wave', (spec) => toast(`Wave ${spec.wave}: ${traitLabel(spec)}`));
   game.on('leak', () => flashLives());
   ui.buildType = null; ui.selected = null; ui.ghost = null;
-  speed = 1; $('speedBtn').textContent = '1×';
+  speed = saved?.speed || 1; $('speedBtn').textContent = speed + '×';
   panelSig = previewSig = '';
   buildToolbar();
   resize();
-  paused = false;
   acc = 0;
   last = performance.now();
-  toast('Build a maze, then press Start');
+  game.on('change', saveGame);
+  if (saved) {
+    paused = true;
+    $('pauseMenu').classList.remove('hidden');
+  } else {
+    paused = false;
+    saveGame();
+    toast('Build a maze, then press Start');
+  }
 }
 
 function onEnd(result) {
+  clearSave();
   saveBest(mode, game);
   const won = result === 'won';
   $('endTitle').textContent = won ? 'Sector secured' : 'Sector lost';
@@ -361,8 +407,10 @@ function setPaused(p) {
   paused = p;
   $('pauseMenu').classList.toggle('hidden', !p);
   last = performance.now();
+  saveGame();
 }
 function toMenu() {
+  saveGame();
   paused = true;
   game = null;
   $('pauseMenu').classList.add('hidden');
@@ -370,7 +418,11 @@ function toMenu() {
   buildMenu();
   $('menu').classList.remove('hidden');
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && game && !paused) setPaused(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (game && !paused) setPaused(true); else saveGame();
+});
+window.addEventListener('pagehide', saveGame);
 
 window.addEventListener('keydown', (e) => {
   if (!game || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -396,6 +448,7 @@ function frame(now) {
   if (!paused && game.state === 'playing') {
     acc += dt * speed;
     while (acc >= STEP) { game.step(STEP); acc -= STEP; }
+    if (now - lastSave > SAVE_EVERY) saveGame();
   }
   if (ui.selected && !game.towers.includes(ui.selected)) ui.selected = null;
   renderer.draw(game, ui, now / 1000);
@@ -406,9 +459,14 @@ function frame(now) {
 
 buildMenu();
 requestAnimationFrame(frame);
+{
+  // Coming back after a refresh: restore the game, paused.
+  const s = loadSave();
+  if (s) resumeSaved(s);
+}
 
 // Test hook.
 window.SSD = {
-  get game() { return game; }, ui, startGame, MODES, tapCell,
+  get game() { return game; }, ui, startGame, MODES, tapCell, saveGame,
   run(seconds) { for (let t = 0; t < seconds; t += STEP) game.step(STEP); },
 };

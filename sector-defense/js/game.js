@@ -30,6 +30,31 @@ export class Game {
     if (mode.rocks) this.placeRocks(mode.rocks);
   }
 
+  // ---- save / restore (plain JSON; in-flight shots and effects are dropped) ----
+
+  serialize() {
+    const keys = ['lives', 'credits', 'wave', 'timer', 'started', 'time', 'kills', 'leaks'];
+    const out = { v: 1, mode: this.mode.id, cols: this.grid.cols, rows: this.grid.rows, cells: Array.from(this.grid.cells) };
+    for (const k of keys) out[k] = this[k];
+    out.towers = this.towers.map((t) => ({ ...t, flash: 0 }));
+    out.creeps = this.creeps.filter((c) => c.hp > 0 && !c.gone);
+    out.spawners = this.spawners;
+    return out;
+  }
+
+  static restore(mode, data) {
+    const g = new Game({ ...mode, rocks: 0 }, data.cols, data.rows);
+    g.mode = mode;
+    for (const k of ['lives', 'credits', 'wave', 'timer', 'started', 'time', 'kills', 'leaks']) g[k] = data[k];
+    g.grid.cells.set(data.cells);
+    g.towers = data.towers;
+    g.creeps = data.creeps;
+    g.spawners = data.spawners;
+    g.grid.recompute();
+    nextId = Math.max(nextId, ...g.towers.map((t) => t.id + 1), ...g.creeps.map((c) => c.id + 1));
+    return g;
+  }
+
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, data) { (this.listeners[ev] || []).forEach((fn) => fn(data)); }
 
