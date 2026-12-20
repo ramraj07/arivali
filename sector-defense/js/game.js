@@ -9,7 +9,7 @@ export class Game {
     this.mode = mode;
     this.rng = rng;
     this.grid = new Grid(cols, rows, mode.entries);
-    this.lives = 20;
+    this.lives = mode.lives || 20;
     this.credits = mode.credits;
     this.wave = 0;
     this.maxWaves = mode.waves;
@@ -139,6 +139,7 @@ export class Game {
     this.wave++;
     const spec = waveSpec(this.mode, this.wave);
     this.spawners.push({ spec, left: spec.count, t: 0, n: 0 });
+    if (spec.escort) this.spawners.push({ spec: spec.escort, left: spec.escort.count, t: 2, n: 1 });
     this.timer = this.wave < this.maxWaves ? this.waveTimer : 0;
     this.emit('wave', spec);
   }
