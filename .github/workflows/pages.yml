@@ -26,7 +26,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html suite.css shared dialogue commentary _site/
+          cp -r index.html suite.css shared dialogue commentary sector-defense _site/
 
       - uses: actions/configure-pages@v5
 
