@@ -10,8 +10,24 @@ export function makeBrain(g, TOWERS, opts = {}) {
   const cov = new Map();
   const coverage = (x, y, range) => { const key = x + ',' + y + ',' + range; if (cov.has(key)) return cov.get(key); let n = 0; for (const p of g.grid.paths) for (const [a, b] of p) if ((a - x) ** 2 + (b - y) ** 2 <= range * range) n++; cov.set(key, n); return n; };
   const airCov = (x, y, range) => { let n = 0; for (const grp of g.grid.groups) { const e = grp.entry[1]; for (let k = 0; k < (grp.side === 'left' ? cols : rows); k++) { const a = grp.side === 'left' ? k + 0.5 : (e % cols) + 0.5, b = grp.side === 'left' ? Math.floor(e / cols) + 0.5 : k + 0.5; if ((a - x) ** 2 + (b - y) ** 2 <= range * range) n++; } } return n; };
+  // Ground damage per second reaching each path cell from non-slowing platforms (rebuilt every tick).
+  let dcell = null;
+  const pathCells = () => g.grid.paths.flat();
+  const rawDps = (s, d) => { let v = s.dmg * s.rate * (s.multi || 1) * (s.shells || 1); if (s.splash) v *= 1.8; if (d.shot === 'quake') v *= 2; return v; };
+  function buildDcell() {
+    dcell = pathCells().map(([a, b]) => {
+      let sum = 0;
+      for (const tw of g.towers) { const d = TOWERS[tw.type]; if (!d.ground || tw.type === 'cryo' || tw.upgrading) continue; const s = d.levels[tw.level]; if ((a - tw.x) ** 2 + (b - tw.y) ** 2 <= s.range * s.range) sum += rawDps(s, d); }
+      return [a, b, sum];
+    });
+  }
   const value = (type, lvl, x, y) => {
     const d = TOWERS[type], s = d.levels[lvl];
+    if (type === 'cryo' && opts.cryo && !wantAir) {
+      const frac = s.aoe ? 1 : 0.6, mult = (1 / s.slow - 1) * frac;
+      let sum = 0; for (const [a, b, v] of dcell) if ((a - x) ** 2 + (b - y) ** 2 <= s.range * s.range) sum += v;
+      return mult * sum * 0.5;
+    }
     let dps = s.dmg * s.rate * (s.multi || 1) * (s.shells || 1);
     if (s.splash) dps *= 1.8; if (d.shot === 'quake') dps *= 2; if (s.slow) dps *= 2; if (s.dot) dps += s.dot;
     const gv = d.ground ? dps * coverage(x, y, s.range) : 0;
@@ -19,6 +35,8 @@ export function makeBrain(g, TOWERS, opts = {}) {
     return wantAir ? av : gv;
   };
   function tick() {
+    // Optional: call the next wave early whenever the field is clear (more bonus credits).
+    if (opts.early && g.started && !g.creeps.length && !g.spawners.length && g.timer > (opts.early.min ?? 4) && g.wave < (opts.early.until ?? 99)) g.callWave();
     let built = false;
     while (pi < plan.length) {
       const [c, r] = plan[pi]; if (g.credits < 5) break;
@@ -29,6 +47,7 @@ export function makeBrain(g, TOWERS, opts = {}) {
     if (built) cov.clear();
     if (pi < plan.length && g.credits < (opts.reserve ?? 60)) return;
     wantAir = g.wave >= 5 && airSpent < allSpent * (opts.air ?? (m.escortFrom && g.wave >= m.escortFrom - 2 ? 0.35 : 0.22));
+    buildDcell();
     let best = null;
     for (const tw of g.towers) {
       if (tw.upgrading) continue;
