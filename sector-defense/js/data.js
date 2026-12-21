@@ -95,16 +95,16 @@ export const CREEPS = {
 const CYCLE = ['standard', 'cluster', 'swift', 'dividing', 'resistant', 'aerial'];
 
 // Difficulty knobs (all optional): lives, credits, hpMul, growth (health per wave),
-// countMul, countGrow (extra enemies per wave), rewardMul, waveTimer, escortFrom
+// rewardGrow (kill reward growth per wave, default 0.15), countMul, countGrow (extra enemies per wave), rewardMul, waveTimer, escortFrom
 // (from this wave on, ground waves bring a few flyers along).
 export const MODES = [
   { id: 'easy', group: 'Classic', name: 'Easy', desc: 'One entry on the left, 30 integrity, more time between waves.',
-    entries: ['left'], lives: 30, credits: 80, hpMul: 0.8, growth: 1.085, countMul: 0.8, rewardMul: 1.15,
+    entries: ['left'], lives: 30, credits: 80, hpMul: 0.8, growth: 1.085, countMul: 0.8, rewardMul: 1.15, rewardGrow: 0.25,
     waveTimer: 30, waves: 50 },
   { id: 'standard', group: 'Classic', name: 'Standard', desc: 'Left and top entries. Flyers start escorting ground waves from wave 16.',
-    entries: ['left', 'top'], credits: 50, growth: 1.105, countGrow: 0.01, escortFrom: 16, waves: 50 },
-  { id: 'hard', group: 'Classic', name: 'Hard', desc: 'Tougher, faster-growing waves, 15 integrity, 20 seconds between waves and escorts from wave 11.',
-    entries: ['left', 'top'], lives: 15, credits: 60, hpMul: 1.15, growth: 1.115, countGrow: 0.015, rewardMul: 0.95,
+    entries: ['left', 'top'], credits: 50, growth: 1.095, rewardGrow: 0.25, countGrow: 0.01, escortFrom: 16, waves: 50 },
+  { id: 'hard', group: 'Classic', name: 'Hard', desc: 'Tougher waves, 15 integrity, 20 seconds between waves and escorts from wave 11.',
+    entries: ['left', 'top'], lives: 15, credits: 60, hpMul: 1.15, growth: 1.10, rewardGrow: 0.25, countGrow: 0.015, rewardMul: 0.95,
     waveTimer: 20, escortFrom: 11, twinBoss: true, waves: 50 },
   { id: 'emitters', group: 'Challenge', name: 'Emitters only', desc: 'Only Basic Emitters and Cryo Arrays are available.',
     entries: ['left', 'top'], credits: 60, towers: ['emitter', 'cryo'], waves: 40 },
@@ -142,7 +142,7 @@ export function waveSpec(mode, w) {
     speed: t.speed,
     count: Math.max(1, Math.round(t.count * countMul * (1 + (mode.countGrow || 0) * (w - 1)))),
     interval: t.interval,
-    reward: t.reward * (1 + 0.15 * (w - 1)) * (mode.rewardMul ?? 1),
+    reward: t.reward * (1 + (mode.rewardGrow ?? 0.15) * (w - 1)) * (mode.rewardMul ?? 1),
     air: !!t.air, resistant: !!t.resistant, splits: t.splits || 0, gens: t.gens || 0,
   };
   if (isBoss) {
@@ -160,7 +160,7 @@ export function waveSpec(mode, w) {
       wave: w, type: 'aerial', trait: 'aerial', boss: false, escortOf: type,
       hp: baseHp(w, mode.growth) * a.hp * 0.7 * hpMul, speed: a.speed,
       count: 2 + Math.floor((w - mode.escortFrom) / 8), interval: 1.6,
-      reward: a.reward * (1 + 0.15 * (w - 1)) * (mode.rewardMul ?? 1),
+      reward: a.reward * (1 + (mode.rewardGrow ?? 0.15) * (w - 1)) * (mode.rewardMul ?? 1),
       air: true, resistant: false, splits: 0, gens: 0,
     };
   }
