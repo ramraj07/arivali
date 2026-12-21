@@ -8,6 +8,7 @@ A small suite of backend-less web apps. Each app is plain HTML, CSS and JavaScri
 | Live Commentary | `/commentary/` | Talk continuously; it records the audio, transcribes live, and runs an AI commentary feed (fact-checks, links, context) as you talk. Mobile-first and installable on iPhone. |
 | Dialogue | `/dialogue/` | Two LLMs talk to each other. |
 | Space Sector Defense | `/sector-defense/` | Maze-building tower defense game. No keys needed. |
+| சொல்லாடல் (Tamil Wordle) | `/tamil-wordle/` | Daily Tamil word puzzle. No keys needed. |
 
 Run locally with any static server, e.g. `python3 -m http.server`, then open `http://localhost:8000/`. The microphone needs `https` or `localhost`.
 
@@ -86,3 +87,12 @@ A tower defense game in plain JavaScript and canvas (no build step, no WebAssemb
 - Touch: pick a platform, tap a square to preview, tap again to build. Mouse: click builds. Keys: 1-6, U, S, T, N, F, P, Esc.
 - Balance check: `node sector-defense/test/balance.mjs [mode ...]` plays whole games headless with a test player (`test/brain.js`, mazes in `test/mazes.js`). The player should win Standard every time and Hard most of the time with little integrity left.
 - Code: `js/data.js` (all numbers: platforms, enemies, modes, wave formula), `js/grid.js` (8-way Dijkstra pathing), `js/game.js` (simulation, no DOM), `js/render.js` (canvas), `js/main.js` (UI and input). `window.SSD` exposes the running game for testing.
+
+## சொல்லாடல் (Tamil Wordle)
+
+- Each box is one Tamil letter (akshara: அ, க, கா, க்…), so words are 3 or 4 letters, picked by the player. 6 tries.
+- Scoring is Wordle's (green / yellow / grey, repeats counted properly) plus half-match corners: blue when only the consonant (மெய்) is right in that box, purple when only the vowel (உயிர்) is right. Share grids show half-matches as 🟦.
+- Keyboard: consonants and vowels, plus two rows of vowel signs that relabel themselves with the consonant just typed (தா, தி, த்…). Physical Tamil keyboards work too.
+- Daily word is the same for everyone (seeded order, puzzle #1 = 21 Dec 2026); practice mode gives random words. Progress and stats live in localStorage `arivali.tamilwordle`.
+- Words: `js/words.js`. Answers are a hand-picked list of everyday words; accepted guesses are those plus the Tamil Virtual University word list from [open-tamil](https://github.com/Ezhil-Language-Foundation/open-tamil) (MIT). Words outside the list are allowed on a second ↵, because that list misses many common words.
+- Logic is DOM-free in `js/tamil.js`; `node tamil-wordle/test/score.test.mjs` checks it and the word lists.
