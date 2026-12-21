@@ -84,5 +84,5 @@ A tower defense game in plain JavaScript and canvas (no build step, no WebAssemb
 - Modes: Easy, Standard, Hard; challenges (Emitters only, Fixed budget, Century, Blitz); variants (Asteroid field, Swarm). Best results are kept in localStorage.
 - The game in progress autosaves to localStorage (`arivali.ssd.save`) every 2 seconds, on every build, sell or upgrade, and when the page is hidden. After a refresh it comes back paused; the menu also shows a Resume card. In-flight shots aren't saved.
 - Touch: pick a platform, tap a square to preview, tap again to build. Mouse: click builds. Keys: 1-6, U, S, T, N, F, P, Esc.
-- Balance check: `node sector-defense/test/balance.mjs [mode ...]` plays whole games headless with a test player (`test/brain.js`, mazes in `test/mazes.js`). Hard should be won with some integrity lost; Standard comfortably.
+- Balance check: `node sector-defense/test/balance.mjs [mode ...]` plays whole games headless with a test player (`test/brain.js`, mazes in `test/mazes.js`). Hard should be won by it with a few integrity lost.
 - Code: `js/data.js` (all numbers: platforms, enemies, modes, wave formula), `js/grid.js` (8-way Dijkstra pathing), `js/game.js` (simulation, no DOM), `js/render.js` (canvas), `js/main.js` (UI and input). `window.SSD` exposes the running game for testing.
