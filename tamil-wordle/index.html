@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#121213">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="சொல்லாடல்">
+  <title>சொல்லாடல் · Tamil Wordle</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <a class="icon-btn" href="../" title="Arivali home" aria-label="Arivali home">⌂</a>
+      <button class="icon-btn" id="helpBtn" title="How to play" aria-label="How to play">?</button>
+      <h1>சொல்லாடல்</h1>
+      <button class="icon-btn" id="statsBtn" title="Statistics" aria-label="Statistics">▦</button>
+      <button class="icon-btn" id="newBtn" title="New practice word" aria-label="New practice word">↻</button>
+    </header>
+
+    <nav id="modes">
+      <div class="seg" id="modeSeg">
+        <button data-mode="daily">இன்று <small id="dayNo"></small></button>
+        <button data-mode="practice">பயிற்சி</button>
+      </div>
+      <div class="seg" id="lenSeg">
+        <button data-len="3">3 எழுத்து</button>
+        <button data-len="4">4 எழுத்து</button>
+      </div>
+    </nav>
+
+    <main id="boardWrap">
+      <div id="board" aria-live="polite"></div>
+      <div id="toast" role="status"></div>
+    </main>
+
+    <section id="keyboard" aria-label="Tamil keyboard"></section>
+  </div>
+
+  <div id="helpDlg" class="overlay" hidden>
+    <div class="sheet">
+      <button class="close" data-close aria-label="Close">✕</button>
+      <h2>எப்படி விளையாடுவது · How to play</h2>
+      <p>Guess the hidden Tamil word in 6 tries. Each box holds one full letter (எழுத்து), so <b>கடல்</b> is 3 letters: க · ட · ல்.</p>
+      <p><b>Typing:</b> tap a consonant (க), then a vowel sign from the top two rows to make கா, கி, க் and so on. Tap the same sign again to take it off. Vowels on their own (அ, இ…) are on the row below them.</p>
+      <div class="example">
+        <div class="tile correct">க</div><div class="tile absent">ட</div><div class="tile present">ல்</div>
+      </div>
+      <p><span class="chip correct">பச்சை</span> right letter, right place. <span class="chip present">மஞ்சள்</span> letter is in the word, but elsewhere. <span class="chip absent">சாம்பல்</span> not in the word.</p>
+      <div class="example">
+        <div class="tile absent">கா<i class="b bc">க்</i></div><div class="tile absent">மி<i class="b bv">இ</i></div><div class="tile present">னு<i class="b bc">ன்</i></div>
+      </div>
+      <p><b>Half-matches.</b> Tamil has 247 letters, so a near miss gets a hint. A blue <span class="chip bc">க்</span> corner means that box's <b>consonant</b> (மெய்) is right but the vowel is wrong. A <span class="chip bv">இ</span> corner means its <b>vowel</b> (உயிர்) is right but the consonant is wrong.</p>
+      <p>The keyboard colours consonants and vowels separately: green means you have placed it in a right spot, yellow means it is somewhere in the word, grey means it is not used.</p>
+      <p>Words not in the word list are allowed if you press ↵ a second time. A new daily word comes every day; practice mode gives as many as you like.</p>
+    </div>
+  </div>
+
+  <div id="statsDlg" class="overlay" hidden>
+    <div class="sheet">
+      <button class="close" data-close aria-label="Close">✕</button>
+      <div id="result"></div>
+      <h2>புள்ளிவிவரம் · Daily stats <small id="statsLen"></small></h2>
+      <div id="statNums"></div>
+      <div id="dist"></div>
+      <p class="muted" id="nextIn"></p>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
