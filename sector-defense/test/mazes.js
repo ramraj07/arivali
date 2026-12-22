@@ -32,3 +32,12 @@ export function twoEntryMaze(cols = 14, rows = 19) {
   for (let r = 0; r < rows - 2; r++) { add(2, r); add(11, r); }
   return walls;
 }
+
+// Ramraj's Hard-winning layout (14x18, read off his screenshot): a ring of Basic Emitters around a
+// core of four Barrage Platforms, five Cryo Arrays and one Flak Lancer.
+export const CORE_LAYOUT = {
+  walls: [[9,0],[4,1],[5,1],[6,1],[7,1],[8,1],[11,1],[12,1],[3,2],[4,2],[10,2],[5,3],[8,3],[9,3],[12,3],[13,3],
+    [2,4],[3,4],[9,4],[2,5],[10,5],[11,5],[12,5],[1,6],[11,6],[1,7],[3,7],[11,7],[1,8],[4,8],[9,8],[11,8],
+    [1,9],[2,9],[9,9],[11,9],[1,10],[3,10],[7,10],[8,10],[11,10],[0,11],[4,11],[10,11],[5,12],[6,12],[7,12],[8,12],[9,12]],
+  core: [['launcher',6,4],['cryo',7,5],['launcher',4,5],['cryo',5,6],['cryo',8,6],['launcher',6,7],['cryo',9,7],['cryo',7,8],['specialist',5,9],['launcher',6,10]],
+};
