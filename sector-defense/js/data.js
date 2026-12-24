@@ -105,7 +105,7 @@ export const MODES = [
     entries: ['left', 'top'], credits: 50, growth: 1.105, countGrow: 0.01, escortFrom: 16, waves: 50 },
   { id: 'hard', group: 'Classic', name: 'Hard', desc: 'Tougher waves, 15 integrity, 20 seconds between waves and escorts from wave 11.',
     entries: ['left', 'top'], lives: 15, credits: 60, hpMul: 1.15, growth: 1.11, countGrow: 0.015, rewardMul: 0.95,
-    waveTimer: 20, escortFrom: 11, twinBoss: true, waves: 50 },
+    waveTimer: 20, escortFrom: 11, twinBoss: true, waves: 60 },
   { id: 'emitters', group: 'Challenge', name: 'Emitters only', desc: 'Only Basic Emitters and Cryo Arrays are available.',
     entries: ['left', 'top'], credits: 60, towers: ['emitter', 'cryo'], waves: 40 },
   { id: 'budget', group: 'Challenge', name: 'Fixed budget', desc: '600 credits for the whole game. Kills pay nothing.',
