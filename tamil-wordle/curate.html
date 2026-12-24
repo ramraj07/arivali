@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121213">
+  <title>சொல்லாடல் · Curate words</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="curate.css">
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <a href="./">← சொல்லாடல்</a>
+      <h1>Curate the word list</h1>
+      <p class="muted">Build our own Tamil dictionary for the game with Claude.</p>
+    </header>
+
+    <section class="card">
+      <p>One button does it all. Claude first suggests everyday words the old dictionary is missing (like அப்பா, இட்லி), then labels every candidate word
+        <span class="lab E">everyday</span> <span class="lab V">valid</span> <span class="lab O">obscure</span> <span class="lab X">not a word</span>.
+        Everyday words become answers; everything except “not a word” is allowed as a guess.</p>
+      <p class="muted small">Uses your key from the <a href="../">home page</a>. About 100 small requests. Keep this page open while it runs; if it stops, press the button again and it carries on where it left off.</p>
+      <div class="row">
+        <select id="model"></select>
+        <button id="runBtn" class="primary">Build word list</button>
+        <button id="stopBtn" hidden>Pause</button>
+      </div>
+      <div class="bar"><i id="bar"></i></div>
+      <p id="status" class="muted small"></p>
+      <div id="counts" class="counts"></div>
+    </section>
+
+    <section class="card" id="doneCard" hidden>
+      <h2>Done</h2>
+      <p>Send this file to Claude in the project thread and it goes into the game.</p>
+      <div class="row">
+        <button id="exportBtn" class="primary">Save / share tamil-words.json</button>
+        <span id="exportStatus" class="muted small"></span>
+      </div>
+      <p class="muted small">A peek at the new answers:</p>
+      <div id="peek" class="peek"></div>
+    </section>
+
+    <details class="card">
+      <summary class="muted small">Start over</summary>
+      <p class="muted small">Clears the labels and suggestions saved in this browser.</p>
+      <button id="resetBtn" class="danger">Clear curation data</button>
+    </details>
+  </main>
+
+  <script src="../shared/keys.js"></script>
+  <script src="../shared/llm.js"></script>
+  <script type="module" src="js/curate.js"></script>
+</body>
+</html>
