@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#101012">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Burst Scanner">
+  <title>Burst Scanner</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <section class="view" id="camView">
+      <video id="video" playsinline muted autoplay></video>
+      <svg id="liveQuad" preserveAspectRatio="xMidYMid meet"><polygon points=""></polygon></svg>
+      <header class="bar">
+        <a class="icon-btn" href="../" title="Arivali home" aria-label="Arivali home">⌂</a>
+        <span class="info" id="camInfo"></span>
+        <button class="icon-btn" id="torchBtn" title="Light" aria-label="Light" hidden>🔦</button>
+        <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings">⚙︎</button>
+      </header>
+      <div class="center-msg" id="camMsg" hidden>
+        <p id="camMsgText"></p>
+        <button class="pill primary" id="camRetry">Start camera</button>
+      </div>
+      <div class="hint" id="camHint">Hold the phone over the page and tap. It records a short burst; your natural hand shake is what adds the detail.</div>
+      <div class="ring" id="burstRing" hidden><b id="burstCount">0</b><span>Hold steady</span></div>
+      <footer class="bar">
+        <button class="side-btn" id="pagesBtn" title="Pages" aria-label="Pages"><span id="pagesCount">0</span><small>pages</small></button>
+        <button id="shutter" title="Scan" aria-label="Scan"></button>
+        <label class="side-btn" id="fileBtn" title="Use a video clip instead of the camera"><span>🎞</span><small id="fileLabel">clip</small>
+          <input type="file" id="fileInput" accept="video/*" hidden>
+        </label>
+      </footer>
+    </section>
+
+    <section class="view" id="cornerView" hidden>
+      <header class="bar"><span class="info">Drag the corners to the page edges</span></header>
+      <div class="stage"><canvas id="cornerCanvas"></canvas></div>
+      <footer class="bar">
+        <button class="pill" id="retakeBtn">Retake</button>
+        <button class="pill" id="wholeBtn">Whole frame</button>
+        <button class="pill primary" id="enhanceBtn">Enhance</button>
+      </footer>
+    </section>
+
+    <section class="view" id="workView" hidden>
+      <div class="center-msg">
+        <p id="workText">Working…</p>
+        <div class="progress"><i id="workBar"></i></div>
+        <p class="sub" id="workSub"></p>
+      </div>
+    </section>
+
+    <section class="view" id="resultView" hidden>
+      <header class="bar">
+        <div class="seg" id="whichSeg">
+          <button data-which="single">One frame</button>
+          <button data-which="fused" class="on">Burst</button>
+        </div>
+        <span class="info" id="resultInfo"></span>
+      </header>
+      <div class="stage scroller" id="resultScroller"><canvas id="resultCanvas"></canvas></div>
+      <div class="controls">
+        <div class="seg" id="modeSeg">
+          <button data-mode="photo">Photo</button>
+          <button data-mode="document" class="on">Document</button>
+          <button data-mode="gray">Grey</button>
+        </div>
+        <label class="slider">Sharpen <input type="range" id="sharpen" min="0" max="2" step="0.25" value="0.5"></label>
+        <div class="seg" id="zoomSeg">
+          <button data-zoom="fit" class="on">Fit</button>
+          <button data-zoom="3">3×</button>
+          <button data-zoom="6">6×</button>
+        </div>
+      </div>
+      <footer class="bar">
+        <button class="pill" id="backBtn">Corners</button>
+        <button class="pill" id="discardBtn">Discard</button>
+        <button class="pill" id="shareBtn">Share</button>
+        <button class="pill primary" id="keepBtn">Keep page</button>
+      </footer>
+    </section>
+
+    <section class="view" id="pagesView" hidden>
+      <header class="bar">
+        <button class="pill" id="pagesBack">‹ Camera</button>
+        <span class="info" id="pagesInfo"></span>
+      </header>
+      <div class="stage scroller"><div id="pagesGrid"></div></div>
+      <footer class="bar">
+        <button class="pill" id="clearPages">Clear all</button>
+        <button class="pill" id="shareImages">Share images</button>
+        <button class="pill primary" id="sharePdf">Share PDF</button>
+      </footer>
+    </section>
+
+    <dialog id="settings">
+      <h2>Settings</h2>
+      <label>Frames per scan
+        <select id="setFrames"><option value="8">8 (fastest)</option><option value="12">12</option><option value="16">16</option><option value="24">24 (cleanest)</option></select>
+      </label>
+      <label>Output detail
+        <select id="setScale"><option value="1">1× camera resolution</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+      </label>
+      <label>Refinement
+        <select id="setIter"><option value="0">Off (merge only)</option><option value="2">Light</option><option value="3">Standard</option><option value="6">Heavy (slow)</option></select>
+      </label>
+      <label>Camera resolution
+        <select id="setRes"><option value="2160">4K if available</option><option value="1080">1080p (less memory)</option></select>
+      </label>
+      <p class="sub">Everything runs on this device. Nothing is uploaded.</p>
+      <button class="pill primary" id="settingsClose">Done</button>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

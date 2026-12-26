@@ -7,6 +7,7 @@ A small suite of backend-less web apps. Each app is plain HTML, CSS and JavaScri
 | Home | `/` | Links to the apps and holds the shared API keys (Anthropic, OpenAI, ElevenLabs). |
 | Live Commentary | `/commentary/` | Talk continuously; it records the audio, transcribes live, and runs an AI commentary feed (fact-checks, links, context) as you talk. Mobile-first and installable on iPhone. |
 | Dialogue | `/dialogue/` | Two LLMs talk to each other. |
+| Burst Scanner | `/scanner/` | Document scanner that merges a burst of video frames into one sharper page. Mobile-first and installable on iPhone. No keys needed. |
 | Space Sector Defense | `/sector-defense/` | Maze-building tower defense game. No keys needed. |
 | சொல்லாடல் (Tamil Wordle) | `/tamil-wordle/` | Daily Tamil word puzzle. No keys needed. |
 
@@ -74,6 +75,39 @@ How it works:
 - `shared/llm.js`: streaming Claude and GPT clients with web search
 - `commentary/`: Live Commentary (`app.js`, `app.css`, `pcm-worklet.js`, `zip.js`, `sw.js`, `manifest.webmanifest`, `icons/`)
 - `dialogue/`: the two-model dialogue app
+- `scanner/`: Burst Scanner (`js/core.js` fusion, `js/worker.js`, `js/main.js` UI, `js/pdf.js`, `test/`)
+
+## Burst Scanner
+
+A document scanner that uses a short burst of camera frames instead of one photo. Hand shake moves the page by a fraction of a pixel between frames, so each frame samples it on a slightly different grid; lined up precisely and merged, the burst holds more detail and far less noise than any one frame.
+
+1. Open `/scanner/` on the phone (add it to the home screen for full screen) and allow the camera.
+2. Hold the phone over the page and tap the button. It records 12 frames (about a second). Don't brace the phone: the small natural movement is what it uses.
+3. Check the page outline, drag any corner that is off (a magnifier shows the spot under your finger), and tap **Enhance**.
+4. **One frame / Burst** switches between the sharpest single frame and the merged result on the same grid, so you can see what the burst added. **Photo / Document / Grey**, **Sharpen** and zoom (or double-tap) adjust the view. **Keep page** adds it to the page list; **Share** sends the JPEG.
+5. The page list shares all pages as one PDF or as images. Pages live in memory only, so share them before closing the app.
+
+The 🎞 button runs the same pipeline on a video clip instead of the live camera (shoot the page for a second or two in the Camera app, then pick the clip and tap the button while it plays).
+
+How it works (`js/core.js`, no DOM, so it also runs under node):
+
+- **Reference**: the sharpest frame of the burst (highest gradient energy).
+- **Registration**: a flat page seen from a moving camera changes by a homography. Each frame is aligned to the reference by coarse-to-fine inverse-compositional Lucas-Kanade on about 24,000 high-gradient pixels per pyramid level (shift only at the coarsest levels, then affine, then all 8 parameters), with a gain/offset fit for exposure drift and Huber weights. On simulated bursts it lands within about 0.05 px. What a homography can't explain (page curl, rolling shutter, lens distortion) is taken up by a smoothed per-tile shift.
+- **Frame weights**: frames that still match the reference's edges much worse than a typical frame are motion-blurred and get almost no weight; repeated frames are dropped; areas that changed at 1/8 scale (moving glare, a shadow, a finger) are masked per frame.
+- **Merge**: every pixel of every frame is dropped at its true sub-pixel position on a perspective-corrected grid finer than the camera's (1.5× by default), i.e. shift-and-add. A few rounds of iterative back-projection follow: predict each frame from the current estimate through a blur model, and push the prediction error back. That is what turns the extra samples into extra resolution. Only luma is super-resolved; chroma is averaged.
+- **Finish**: optional extra sharpening, then Document mode estimates the paper brightness across the page and divides it out, so shadows and uneven light go and the paper comes out white.
+- Captured frames go straight to a worker (`js/worker.js`) as they arrive; the UI stays live while it works. `js/pdf.js` writes the PDF (one JPEG per page).
+
+Check: `node scanner/test/fuse.test.mjs` simulates a handheld burst (`test/sim.mjs`: random camera motion, lens blur, noise, a motion-blurred frame, slight page wobble) and checks registration accuracy, that the merged page is closer to the truth than the best-sharpened single frame, that blurred, repeated and unrelated frames are rejected, page detection, and the PDF.
+
+Settings (⚙︎): frames per scan (8 to 24), output detail (1×, 1.5×, 2×; capped at 10 megapixels), refinement rounds, camera resolution.
+
+### Limits
+
+- A web app only gets video frames (up to 4K on recent iPhones), not the 12 to 48 megapixel stills a native camera app can take. This app recovers a good part of that gap, and beats a single video frame clearly, but a native app merging full-resolution bursts would start from more.
+- Processing takes roughly 10 to 30 seconds per page at 4K, depending on the phone and settings. Lower the frame count or refinement to speed it up; pick 1080p if the phone runs out of memory.
+- The page must be flat-ish and not move during the burst. Automatic edge finding needs a page that is clearly lighter than what it lies on; otherwise drag the corners.
+- iOS stops the camera when the app goes to the background and may ask for camera permission again on each launch of the installed app.
 
 ## Space Sector Defense
 
