@@ -1,0 +1,22 @@
+:root { --bg: #121213; --panel: #1c1c1e; --line: #3a3a3c; --text: #f2f2f2; --muted: #9a9aa0; --green: #538d4e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Noto Sans Tamil", "Tamil Sangam MN", system-ui, sans-serif; }
+a { color: #8ab4f8; }
+.wrap { max-width: 640px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); }
+h1 { font-size: 24px; margin: 8px 0 4px; }
+h2 { font-size: 17px; margin: 0 0 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+button, select { font: inherit; color: var(--text); background: var(--line); border: 1px solid #555; border-radius: 9px; padding: 8px 14px; }
+button.primary { background: var(--green); border-color: var(--green); }
+button.danger { background: #6b2430; border-color: #a33; }
+button:disabled { opacity: 0.5; }
+.bar { height: 8px; background: #2a2a2c; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width 0.3s; }
+.lab { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 13px; color: #fff; margin: 2px 0; }
+.lab.E { background: #538d4e; } .lab.V { background: #3b6ea8; } .lab.O { background: #7a6a3a; } .lab.X { background: #8a3a3a; }
+.counts { margin-top: 6px; }
+.peek { white-space: pre-wrap; font-size: 15px; background: #151517; border-radius: 8px; padding: 10px; }
+summary { cursor: pointer; }
